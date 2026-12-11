@@ -1,0 +1,17 @@
+[project]
+name = "fly-in"
+version = "0.1.0"
+description = "Autonomous drone routing and simulation system"
+requires-python = ">=3.10"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "flake8>=7.0.0",
+    "mypy>=1.10.0",
+    "pytest>=8.0.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
