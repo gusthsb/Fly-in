@@ -11,6 +11,13 @@ class DroneNetwork:
     """Object-oriented graph storing zones, connections, and drone count.
 
     Implemented from scratch without external graph libraries.
+
+    Attributes:
+        nb_drones: Total number of drones to route from start to end.
+        zones: All registered Zone objects in insertion order.
+        connections: All registered Connection objects in insertion order.
+        start_zone: The unique start_hub Zone in the network.
+        end_zone: The unique end_hub Zone in the network.
     """
 
     def __init__(self, nb_drones: int) -> None:
