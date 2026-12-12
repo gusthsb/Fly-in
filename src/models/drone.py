@@ -6,7 +6,13 @@ from src.models.connection import Connection
 
 
 class DroneState(Enum):
-    """Possible lifecycle states of a drone during the simulation."""
+    """Lifecycle states of a drone during the simulation.
+
+    Attributes:
+        AT_ZONE: Drone is currently positioned inside a zone.
+        IN_TRANSIT: Drone is crossing a connection toward a restricted zone.
+        DELIVERED: Drone has arrived at the end_hub and is no longer tracked.
+    """
 
     AT_ZONE = "at_zone"
     IN_TRANSIT = "in_transit"
@@ -18,6 +24,15 @@ class Drone:
 
     Tracks the drone's identifier, current zone, delivery state, and any
     multi-turn transit toward a restricted zone.
+
+    Attributes:
+        drone_id: Positive integer identifier (1 -> D1, 2 -> D2, ...).
+        label: Formatted drone label (e.g., 'D1').
+        current_zone: Name of the current zone (or origin while in transit).
+        state: Current lifecycle DroneState (AT_ZONE, IN_TRANSIT, DELIVERED).
+        transit_connection: Connection occupied during restricted transit.
+        transit_target: Destination zone name while in transit.
+        turns_remaining: Turns left before arriving at transit_target.
     """
 
     def __init__(self, drone_id: int, start_zone: str) -> None:
