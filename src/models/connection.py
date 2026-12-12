@@ -38,7 +38,7 @@ class Connection:
 
     @property
     def key(self) -> tuple[str, str]:
-        """Return a canonical undirected key for duplicate detection."""
+        """Return a undirected key for duplicate detection."""
         if self.zone_a <= self.zone_b:
             return (self.zone_a, self.zone_b)
         return (self.zone_b, self.zone_a)
