@@ -5,7 +5,15 @@ from enum import Enum
 
 
 class ZoneType(Enum):
-    """Supported zone types and their movement semantics."""
+    """Supported zone types and their movement semantics.
+
+    Attributes:
+        NORMAL: Standard zone costing 1 turn to enter (default).
+        BLOCKED: Inaccessible obstacle; drones cannot enter or pass through.
+        RESTRICTED: Dangerous zone costing 2 turns (1 turn on the connection,
+            arriving on the next turn).
+        PRIORITY: Preferred zone costing 1 turn, prioritized in pathfinding.
+    """
 
     NORMAL = "normal"
     BLOCKED = "blocked"
