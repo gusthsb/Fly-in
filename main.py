@@ -4,6 +4,8 @@ import argparse
 import sys
 from typing import Sequence
 
+from src.parser import FlyInError, MapParser
+
 
 class FlyInCLI:
     """Command-line interface controller for the Fly-in application."""
@@ -40,12 +42,21 @@ class FlyInCLI:
         """
         try:
             args = self._parser.parse_args(argv)
-            print(f"Map selected: {args.map_file}")
+            map_parser = MapParser()
+            network = map_parser.parse_file(args.map_file)
+            print(
+                f"Loaded '{args.map_file}': {network.nb_drones} drones, "
+                f"{len(network.zones)} zones, "
+                f"{len(network.connections)} connections."
+            )
             return 0
         except SystemExit as exc:
             return int(exc.code) if isinstance(exc.code, int) else 1
-        except Exception as exc:
+        except FlyInError as exc:
             print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        except Exception as exc:
+            print(f"Unexpected error: {exc}", file=sys.stderr)
             return 1
 
 
