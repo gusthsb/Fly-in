@@ -6,6 +6,7 @@ from typing import Sequence
 
 from src.parser import FlyInError, MapParser
 from src.pathfinding import TimeExpandedRouter
+from src.visualization import TerminalVisualizer, TkinterVisualizer
 
 
 class FlyInCLI:
@@ -45,7 +46,14 @@ class FlyInCLI:
             args = self._parser.parse_args(argv)
             network = MapParser().parse_file(args.map_file)
             result = TimeExpandedRouter().route(network)
-            print(result.format_output())
+
+            if args.color:
+                TerminalVisualizer().render(network, result)
+            else:
+                print(result.format_output())
+
+            if args.gui:
+                TkinterVisualizer().render(network, result)
             return 0
         except SystemExit as exc:
             return int(exc.code) if isinstance(exc.code, int) else 1
