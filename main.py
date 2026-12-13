@@ -5,6 +5,7 @@ import sys
 from typing import Sequence
 
 from src.parser import FlyInError, MapParser
+from src.pathfinding import TimeExpandedRouter
 
 
 class FlyInCLI:
@@ -42,13 +43,9 @@ class FlyInCLI:
         """
         try:
             args = self._parser.parse_args(argv)
-            map_parser = MapParser()
-            network = map_parser.parse_file(args.map_file)
-            print(
-                f"Loaded '{args.map_file}': {network.nb_drones} drones, "
-                f"{len(network.zones)} zones, "
-                f"{len(network.connections)} connections."
-            )
+            network = MapParser().parse_file(args.map_file)
+            result = TimeExpandedRouter().route(network)
+            print(result.format_output())
             return 0
         except SystemExit as exc:
             return int(exc.code) if isinstance(exc.code, int) else 1
