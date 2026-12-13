@@ -1,39 +1,32 @@
-UV := uv
-VENV := .venv
-PYTHON := $(if $(wildcard $(VENV)/bin/python),$(VENV)/bin/python,python3)
-FLAKE8 := $(if $(wildcard $(VENV)/bin/flake8),$(VENV)/bin/flake8,flake8)
-MYPY := $(if $(wildcard $(VENV)/bin/mypy),$(VENV)/bin/mypy,mypy)
-PYTEST := $(if $(wildcard $(VENV)/bin/pytest),$(VENV)/bin/pytest,pytest)
-
 MAIN := main.py
 MAP ?= maps/easy/01_linear_path.txt
 ARGS ?=
 
-MYPY_FLAGS := --warn-return-any --warn-unused-ignores --ignore-missing-imports \
-	--disallow-untyped-defs --check-untyped-defs
+MYPY_FLAGS := --warn-return-any --warn-unused-ignores \
+	--ignore-missing-imports --disallow-untyped-defs --check-untyped-defs
 
 .PHONY: install run debug clean lint lint-strict test
 
 install:
-	$(UV) sync
+	uv sync
 
 run:
-	$(PYTHON) $(MAIN) $(MAP) $(ARGS)
+	uv run python3 $(MAIN) $(MAP) $(ARGS)
 
 debug:
-	$(PYTHON) -m pdb $(MAIN) $(MAP) $(ARGS)
+	uv run python3 -m pdb $(MAIN) $(MAP) $(ARGS)
 
 clean:
 	find . -type d -name "__pycache__" -exec rm -rf {} +
-	rm -rf .mypy_cache .pytest_cache .ruff_cache .coverage htmlcov
+	rm -rf .mypy_cache .pytest_cache
 
 lint:
-	$(FLAKE8) .
-	$(MYPY) . $(MYPY_FLAGS)
+	uv run flake8 .
+	uv run mypy . $(MYPY_FLAGS)
 
 lint-strict:
-	$(FLAKE8) .
-	$(MYPY) . --strict
+	uv run flake8 .
+	uv run mypy . --strict
 
 test:
-	$(PYTEST) -v
+	uv run pytest -v

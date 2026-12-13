@@ -23,7 +23,7 @@ The project is built strictly from scratch following object-oriented design prin
 ### Requirements
 
 - Python `3.10` or later
-- `uv` (recommended) or `pip`
+- `uv`
 
 ### Installation
 
@@ -31,7 +31,7 @@ The project is built strictly from scratch following object-oriented design prin
 make install
 ```
 
-This sets up the virtual environment (`.venv`) using `uv sync` (or `python3 -m venv` + `pip` when `uv` is not installed) and installs the development tools (`flake8`, `mypy`, `pytest`).
+This runs `uv sync` to set up the virtual environment (`.venv`) and install the development tools (`flake8`, `mypy`, `pytest`).
 
 ### Execution
 
