@@ -1,19 +1,24 @@
-"""ANSI-colored terminal visualizer for Fly-in simulations."""
+"""Rich ANSI-colored CLI visualizer for Fly-in drone simulations."""
 
 import sys
 from typing import TextIO
 
-from src.models import DroneNetwork
+from src.models import Connection, DroneNetwork, Zone
 from src.simulation import DroneMoveRecord, SimulationResult, TurnRecord
 from src.visualization.base import BaseVisualizer
 
 
 class TerminalVisualizer(BaseVisualizer):
-    """Renders turn-by-turn simulation output with ANSI zone colors.
+    """Renders a clear, structured ANSI-colored CLI view of the simulation.
 
-    Displays a header summary, color-coded drone movements per turn,
-    active zone occupancy states, and a final completion summary.
+    Displays a framed header with network overview and legend, per-turn
+    delivery progress bars, color-coded drone movements with origin and
+    destination arrows, active link utilization, occupied zone states with
+    drone rosters, and a final metrics summary.
     """
+
+    _WIDTH: int = 72
+    _BAR_WIDTH: int = 20
 
     def __init__(self, stream: TextIO | None = None) -> None:
         """Initialize the terminal visualizer.
@@ -26,7 +31,7 @@ class TerminalVisualizer(BaseVisualizer):
     def render(
         self, network: DroneNetwork, result: SimulationResult
     ) -> None:
-        """Print the colored simulation breakdown to the output stream.
+        """Render the complete colored simulation breakdown.
 
         Args:
             network: Parsed DroneNetwork graph.
@@ -40,14 +45,44 @@ class TerminalVisualizer(BaseVisualizer):
     def _write_header(
         self, network: DroneNetwork, result: SimulationResult
     ) -> None:
-        """Write the simulation banner and map statistics."""
-        title = (
-            f"{self.ANSI_BOLD}=== Fly-in Simulation "
-            f"({network.nb_drones} drones | {len(network.zones)} zones | "
-            f"{len(network.connections)} connections | "
-            f"{result.total_turns} turns) ==={self.ANSI_RESET}"
+        """Write the framed simulation header and zone-type legend."""
+        top = f"┌{'─' * (self._WIDTH - 2)}┐"
+        mid = f"├{'─' * (self._WIDTH - 2)}┤"
+        bot = f"└{'─' * (self._WIDTH - 2)}┘"
+
+        start_colored = self.colorize(
+            network.start_zone.name, network.start_zone.color
         )
-        self._stream.write(f"{title}\n")
+        end_colored = self.colorize(
+            network.end_zone.name, network.end_zone.color
+        )
+
+        self._stream.write(f"{self.ANSI_CYAN}{top}{self.ANSI_RESET}\n")
+        self._stream.write(
+            f"  {self.ANSI_BOLD}FLY-IN DRONE SIMULATION{self.ANSI_RESET}  "
+            f"{self.ANSI_DIM}Route:{self.ANSI_RESET} "
+            f"{start_colored} -> {end_colored}\n"
+        )
+        self._stream.write(
+            f"  {self.ANSI_DIM}Fleet:{self.ANSI_RESET} "
+            f"{self.ANSI_BOLD}{network.nb_drones}{self.ANSI_RESET} drones   "
+            f"{self.ANSI_DIM}Zones:{self.ANSI_RESET} "
+            f"{self.ANSI_BOLD}{len(network.zones)}{self.ANSI_RESET}   "
+            f"{self.ANSI_DIM}Links:{self.ANSI_RESET} "
+            f"{self.ANSI_BOLD}{len(network.connections)}{self.ANSI_RESET}   "
+            f"{self.ANSI_DIM}Total Turns:{self.ANSI_RESET} "
+            f"{self.ANSI_BOLD}{self.ANSI_GREEN}{result.total_turns}"
+            f"{self.ANSI_RESET}\n"
+        )
+        self._stream.write(f"{self.ANSI_DIM}{mid}{self.ANSI_RESET}\n")
+        self._stream.write(
+            f"  {self.ANSI_DIM}Legend:{self.ANSI_RESET} "
+            f"{self.ANSI_CYAN}[P]{self.ANSI_RESET} Priority   "
+            f"{self.ANSI_YELLOW}[R]{self.ANSI_RESET} Restricted (2 turns)   "
+            f"{self.ANSI_GREEN}[S]/[E]{self.ANSI_RESET} Start/End   "
+            f"{self.ANSI_YELLOW}~~>{self.ANSI_RESET} In Transit\n"
+        )
+        self._stream.write(f"{self.ANSI_CYAN}{bot}{self.ANSI_RESET}\n")
 
     def _write_turn(
         self,
@@ -55,62 +90,216 @@ class TerminalVisualizer(BaseVisualizer):
         turn: TurnRecord,
         total_turns: int,
     ) -> None:
-        """Write a single turn's colored movements and active zone states."""
-        turn_label = (
-            f"{self.ANSI_BOLD}[Turn {turn.turn_number:02d}/"
-            f"{total_turns:02d}]{self.ANSI_RESET}"
+        """Write a structured card for a single simulation turn."""
+        progress = self._format_progress_bar(
+            turn.delivered_count, network.nb_drones
         )
-        formatted_moves = " ".join(
-            self._format_colored_move(network, move) for move in turn.moves
+        rule = f"{self.ANSI_DIM}{'─' * self._WIDTH}{self.ANSI_RESET}"
+        self._stream.write(
+            f"\n{self.ANSI_BOLD}{self.ANSI_CYAN}"
+            f"TURN {turn.turn_number:02d}/{total_turns:02d}"
+            f"{self.ANSI_RESET}  {progress}\n"
+            f"{rule}\n"
         )
-        if not formatted_moves:
-            formatted_moves = f"{self.ANSI_DIM}(waiting){self.ANSI_RESET}"
 
-        self._stream.write(f"{turn_label} {formatted_moves}\n")
-
-        occupied_parts: list[str] = []
-        for zone in network.zones:
-            count = turn.zone_occupancy.get(zone.name, 0)
-            if count == 0:
-                continue
-            color_code = self.resolve_ansi_color(zone.color)
-            cap_str = (
-                "inf" if zone.has_unlimited_capacity else str(zone.max_drones)
+        # 1. Drone movements
+        self._stream.write(f"  {self.ANSI_BOLD}Movements:{self.ANSI_RESET}\n")
+        if not turn.moves:
+            self._stream.write(
+                f"    {self.ANSI_DIM}(no drones moved this turn)"
+                f"{self.ANSI_RESET}\n"
             )
-            occupied_parts.append(
-                f"{color_code}{zone.name}({count}/{cap_str}){self.ANSI_RESET}"
+        else:
+            for move in turn.moves:
+                self._stream.write(
+                    f"    {self._format_move_line(network, move)}\n"
+                )
+
+        # 2. Active connections (only links used this turn)
+        active_links = self._format_active_links(network, turn)
+        if active_links:
+            self._stream.write(
+                f"  {self.ANSI_BOLD}Active Links:{self.ANSI_RESET} "
+                f"{active_links}\n"
             )
 
-        status_line = (
-            f"  {self.ANSI_DIM}Zones:{self.ANSI_RESET} "
-            f"{', '.join(occupied_parts)}  "
-            f"{self.ANSI_DIM}| Delivered: "
-            f"{turn.delivered_count}/{network.nb_drones}{self.ANSI_RESET}"
+        # 3. Occupied zones with drone rosters
+        self._stream.write(
+            f"  {self.ANSI_BOLD}Zone States:{self.ANSI_RESET}\n"
         )
-        self._stream.write(f"{status_line}\n")
+        for line in self._format_zone_states(network, turn):
+            self._stream.write(f"    {line}\n")
 
     def _write_footer(
         self, network: DroneNetwork, result: SimulationResult
     ) -> None:
-        """Write the final completion summary."""
-        footer = (
-            f"{self.ANSI_BOLD}\033[92mSimulation complete: "
-            f"all {network.nb_drones} drones delivered in "
-            f"{result.total_turns} turns.{self.ANSI_RESET}"
+        """Write the final summary metrics box."""
+        total_moves = sum(len(turn.moves) for turn in result.turns)
+        transit_moves = sum(
+            1
+            for turn in result.turns
+            for move in turn.moves
+            if move.is_transit
         )
-        self._stream.write(f"{footer}\n")
+        top = f"┌{'─' * (self._WIDTH - 2)}┐"
+        bot = f"└{'─' * (self._WIDTH - 2)}┘"
 
-    def _format_colored_move(
+        self._stream.write(f"\n{self.ANSI_GREEN}{top}{self.ANSI_RESET}\n")
+        self._stream.write(
+            f"  {self.ANSI_BOLD}{self.ANSI_GREEN}✓ SIMULATION COMPLETE"
+            f"{self.ANSI_RESET} — "
+            f"All {network.nb_drones} drones delivered in "
+            f"{self.ANSI_BOLD}{result.total_turns} turns{self.ANSI_RESET}\n"
+        )
+        self._stream.write(
+            f"  {self.ANSI_DIM}Total move actions:{self.ANSI_RESET} "
+            f"{total_moves}   "
+            f"{self.ANSI_DIM}Restricted transits:{self.ANSI_RESET} "
+            f"{transit_moves}\n"
+        )
+        self._stream.write(f"{self.ANSI_GREEN}{bot}{self.ANSI_RESET}\n")
+
+    def _format_progress_bar(self, delivered: int, total: int) -> str:
+        """Render a colored Unicode progress bar with percentage."""
+        ratio = delivered / total if total > 0 else 1.0
+        filled = round(ratio * self._BAR_WIDTH)
+        empty = self._BAR_WIDTH - filled
+        pct = int(round(ratio * 100))
+        bar = (
+            f"{self.ANSI_GREEN}{'█' * filled}{self.ANSI_RESET}"
+            f"{self.ANSI_DIM}{'░' * empty}{self.ANSI_RESET}"
+        )
+        return (
+            f"[{bar}] {self.ANSI_BOLD}{pct:3d}%{self.ANSI_RESET} "
+            f"{self.ANSI_DIM}({delivered}/{total} delivered){self.ANSI_RESET}"
+        )
+
+    def _format_move_line(
         self, network: DroneNetwork, move: DroneMoveRecord
     ) -> str:
-        """Color a movement token using its destination zone's color."""
+        """Format a single movement row with aligned columns and tags."""
+        origin_zone = network.get_zone(move.origin_zone)
+        origin_txt = self.colorize(move.origin_zone, origin_zone.color)
+
         if move.is_transit:
-            origin_zone = network.get_zone(move.origin_zone)
-            color_code = self.resolve_ansi_color(origin_zone.color)
-            return (
-                f"{color_code}{move.format_token()}{self.ANSI_RESET}"
-                f"{self.ANSI_DIM}*{self.ANSI_RESET}"
+            conn = self._find_connection(network, move.destination)
+            target_name = (
+                conn.other_zone(move.origin_zone)
+                if conn is not None
+                else move.destination
             )
+            dest_color = (
+                network.get_zone(target_name).color
+                if network.has_zone(target_name)
+                else "yellow"
+            )
+            dest_txt = self.colorize(target_name, dest_color)
+            return (
+                f"{self.ANSI_BOLD}{move.drone_label:<4}{self.ANSI_RESET} "
+                f"{origin_txt} {self.ANSI_YELLOW}~~>{self.ANSI_RESET} "
+                f"{dest_txt} "
+                f"{self.ANSI_YELLOW}[in transit: {move.destination}]"
+                f"{self.ANSI_RESET}"
+            )
+
         dest_zone = network.get_zone(move.destination)
-        color_code = self.resolve_ansi_color(dest_zone.color)
-        return f"{color_code}{move.format_token()}{self.ANSI_RESET}"
+        dest_txt = self.colorize(move.destination, dest_zone.color)
+        badge = self._move_badge(dest_zone)
+        return (
+            f"{self.ANSI_BOLD}{move.drone_label:<4}{self.ANSI_RESET} "
+            f"{origin_txt} ──> {dest_txt}{badge}"
+        )
+
+    def _move_badge(self, dest_zone: Zone) -> str:
+        """Return a visual status badge for the destination zone."""
+        if dest_zone.is_end:
+            return (
+                f"  {self.ANSI_BOLD}{self.ANSI_GREEN}"
+                f"✓ DELIVERED{self.ANSI_RESET}"
+            )
+        if dest_zone.is_restricted:
+            return f"  {self.ANSI_YELLOW}[R arrived]{self.ANSI_RESET}"
+        if dest_zone.is_priority:
+            return f"  {self.ANSI_CYAN}[P]{self.ANSI_RESET}"
+        return ""
+
+    def _format_active_links(
+        self, network: DroneNetwork, turn: TurnRecord
+    ) -> str:
+        """Format connections actively traversed during this turn."""
+        items: list[str] = []
+        for conn in network.connections:
+            used = turn.connection_usage.get(conn.name, 0)
+            if used == 0:
+                continue
+            color = (
+                self.ANSI_YELLOW
+                if used >= conn.max_link_capacity
+                else self.ANSI_CYAN
+            )
+            items.append(
+                f"{color}{conn.name}({used}/{conn.max_link_capacity})"
+                f"{self.ANSI_RESET}"
+            )
+        return ", ".join(items)
+
+    def _format_zone_states(
+        self, network: DroneNetwork, turn: TurnRecord
+    ) -> list[str]:
+        """Build per-zone occupancy lines showing which drones occupy each."""
+        drones_in_zone: dict[str, list[str]] = {}
+        drones_in_transit: dict[str, list[str]] = {}
+        conn_names = {conn.name for conn in network.connections}
+
+        for drone_id, loc in sorted(turn.drone_positions.items()):
+            label = f"D{drone_id}"
+            if loc in conn_names:
+                drones_in_transit.setdefault(loc, []).append(label)
+            else:
+                drones_in_zone.setdefault(loc, []).append(label)
+
+        lines: list[str] = []
+        for zone in network.zones:
+            count = turn.zone_occupancy.get(zone.name, 0)
+            if count == 0:
+                continue
+            cap_str = (
+                "inf" if zone.has_unlimited_capacity else str(zone.max_drones)
+            )
+            tag = self._zone_type_tag(zone)
+            colored_name = self.colorize(zone.name, zone.color)
+            roster = ", ".join(drones_in_zone.get(zone.name, []))
+            lines.append(
+                f"{colored_name} {tag}"
+                f"{self.ANSI_DIM}({count}/{cap_str}){self.ANSI_RESET}  "
+                f"[{roster}]"
+            )
+
+        for conn_name, labels in drones_in_transit.items():
+            lines.append(
+                f"{self.ANSI_YELLOW}{conn_name} [TRANSIT]{self.ANSI_RESET}  "
+                f"[{', '.join(labels)}]"
+            )
+        return lines
+
+    def _zone_type_tag(self, zone: Zone) -> str:
+        """Return a short colored tag for special zone types."""
+        if zone.is_start:
+            return f"{self.ANSI_GREEN}[S]{self.ANSI_RESET} "
+        if zone.is_end:
+            return f"{self.ANSI_GREEN}[E]{self.ANSI_RESET} "
+        if zone.is_restricted:
+            return f"{self.ANSI_YELLOW}[R]{self.ANSI_RESET} "
+        if zone.is_priority:
+            return f"{self.ANSI_CYAN}[P]{self.ANSI_RESET} "
+        return ""
+
+    @staticmethod
+    def _find_connection(
+        network: DroneNetwork, conn_name: str
+    ) -> Connection | None:
+        """Locate a Connection by its formatted name."""
+        for conn in network.connections:
+            if conn.name == conn_name:
+                return conn
+        return None

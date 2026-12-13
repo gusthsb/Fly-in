@@ -1,4 +1,4 @@
-"""Abstract base visualizer and shared color resolution utilities."""
+"""Abstract base visualizer and shared ANSI color utilities."""
 
 from abc import ABC, abstractmethod
 
@@ -9,13 +9,18 @@ from src.simulation import SimulationResult
 class BaseVisualizer(ABC):
     """Abstract base class for Fly-in simulation visualizers.
 
-    Subclasses implement concrete rendering strategies (e.g., colored ANSI
-    terminal output or Tkinter 2D graphical animation).
+    Subclasses implement concrete rendering strategies such as the strict
+    specification output (`PlainVisualizer`) or the rich ANSI-colored CLI
+    dashboard (`TerminalVisualizer`).
     """
 
     ANSI_RESET: str = "\033[0m"
     ANSI_BOLD: str = "\033[1m"
     ANSI_DIM: str = "\033[2m"
+    ANSI_GREEN: str = "\033[92m"
+    ANSI_YELLOW: str = "\033[93m"
+    ANSI_CYAN: str = "\033[96m"
+    ANSI_RED: str = "\033[91m"
 
     _ANSI_COLORS: dict[str, str] = {
         "black": "\033[90m",
@@ -41,39 +46,6 @@ class BaseVisualizer(ABC):
         "rainbow": "\033[96m",
     }
 
-    _HEX_COLORS: dict[str, str] = {
-        "black": "#4b5563",
-        "gray": "#6b7280",
-        "grey": "#6b7280",
-        "red": "#ef4444",
-        "crimson": "#dc2626",
-        "darkred": "#991b1b",
-        "maroon": "#881337",
-        "green": "#22c55e",
-        "lime": "#84cc16",
-        "yellow": "#eab308",
-        "gold": "#f59e0b",
-        "orange": "#f97316",
-        "brown": "#a16207",
-        "blue": "#3b82f6",
-        "magenta": "#ec4899",
-        "purple": "#a855f7",
-        "violet": "#8b5cf6",
-        "pink": "#f472b6",
-        "cyan": "#06b6d4",
-        "white": "#e5e7eb",
-        "rainbow": "#14b8a6",
-    }
-
-    _FALLBACK_HEX_PALETTE: tuple[str, ...] = (
-        "#38bdf8",
-        "#34d399",
-        "#fbbf24",
-        "#f472b6",
-        "#a78bfa",
-        "#fb7185",
-    )
-
     _FALLBACK_ANSI_PALETTE: tuple[str, ...] = (
         "\033[96m",
         "\033[92m",
@@ -96,13 +68,13 @@ class BaseVisualizer(ABC):
 
     @classmethod
     def resolve_ansi_color(cls, color_name: str | None) -> str:
-        """Map any map color label to an ANSI escape sequence.
+        """Map any map color label to an ANSI foreground escape code.
 
         Args:
             color_name: Optional color string from zone metadata.
 
         Returns:
-            ANSI foreground color code (or empty string if None).
+            ANSI foreground color code, or empty string if None.
         """
         if not color_name:
             return ""
@@ -113,19 +85,9 @@ class BaseVisualizer(ABC):
         return cls._FALLBACK_ANSI_PALETTE[idx]
 
     @classmethod
-    def resolve_hex_color(cls, color_name: str | None) -> str:
-        """Map any map color label to a valid Tkinter hex color string.
-
-        Args:
-            color_name: Optional color string from zone metadata.
-
-        Returns:
-            Hex RGB string such as '#3b82f6'.
-        """
-        if not color_name:
-            return "#64748b"
-        lowered = color_name.lower()
-        if lowered in cls._HEX_COLORS:
-            return cls._HEX_COLORS[lowered]
-        idx = sum(ord(ch) for ch in lowered) % len(cls._FALLBACK_HEX_PALETTE)
-        return cls._FALLBACK_HEX_PALETTE[idx]
+    def colorize(cls, text: str, color_name: str | None) -> str:
+        """Wrap text in the ANSI color resolved from `color_name`."""
+        code = cls.resolve_ansi_color(color_name)
+        if not code:
+            return text
+        return f"{code}{text}{cls.ANSI_RESET}"

@@ -14,7 +14,7 @@ The project is built strictly from scratch following object-oriented design prin
 - **Strict Map Parser (`src/parser/`)**: Validates file syntax, metadata tags in any order, unique names and undirected connections (`a-b` / `b-a`), positive capacities, and reports clear line-numbered errors without crashing. Separates syntax errors (`MapParseError`) from disconnected graphs (`UnsolvableMapError`).
 - **Atomic Simulation Engine & Validator (`src/simulation/`)**: Enforces simultaneous turn execution, same-turn capacity release on departure, 2-turn `restricted` zone transits, `max_drones` and `max_link_capacity` limits, and independent transcript verification (`SimulationValidator`).
 - **Exact Optimal Router (`src/pathfinding/`)**: Custom Dinic Max-Flow and Min-Cost Max-Flow solver over a Time-Expanded Network.
-- **Dual Visualization (`src/visualization/`)**: ANSI-colored terminal view (`--color`) and interactive 2D Tkinter Canvas animation (`--gui`), both inheriting from `BaseVisualizer`.
+- **CLI Visualization (`src/visualization/`)**: Polymorphic `BaseVisualizer` hierarchy with `PlainVisualizer` (strict specification format) and `TerminalVisualizer` (rich ANSI-colored CLI dashboard with progress bars, drone rosters, and active links via `--color`).
 
 ---
 
@@ -24,7 +24,6 @@ The project is built strictly from scratch following object-oriented design prin
 
 - Python `3.10` or later
 - `uv` (recommended) or `pip`
-- `tkinter` (bundled with standard Python installations for `--gui`)
 
 ### Installation
 
@@ -50,16 +49,10 @@ make run MAP=maps/medium/03_priority_puzzle.txt
 python3 main.py maps/medium/03_priority_puzzle.txt
 ```
 
-Run with **colored terminal visualization**:
+Run with **rich colored CLI visualization**:
 
 ```bash
 make run MAP=maps/medium/03_priority_puzzle.txt ARGS="--color"
-```
-
-Run with the **Tkinter 2D graphical interface**:
-
-```bash
-make run MAP=maps/hard/02_capacity_hell.txt ARGS="--gui"
 ```
 
 ### Debugging, Linting, and Cleanup
@@ -126,17 +119,14 @@ Instead, `TimeExpandedRouter` models the problem as a **Time-Expanded Flow Netwo
 
 ## Visual Representation
 
-Both visualizers inherit from `BaseVisualizer` (`src/visualization/base.py`), which maps any single-word `color` metadata label (with deterministic fallback for custom names) to ANSI escape codes and RGB hex colors.
+Both visualizers inherit from `BaseVisualizer` (`src/visualization/base.py`), which maps any single-word `color` metadata label (with deterministic fallback for custom names) to ANSI escape sequences:
 
-1. **Colored Terminal Visualizer (`--color`)**:
-   - Displays a simulation header with fleet/map metrics.
-   - Color-codes every `D<ID>-<destination>` token according to the zone's metadata color and highlights restricted transits.
-   - Prints active zone occupancy (`zone(used/cap)`) and cumulative delivery progress for every turn.
-2. **Tkinter 2D Graphical Interface (`--gui`)**:
-   - Auto-scales integer `(x, y)` map coordinates (including negative coordinates and 1D maps) onto a dark-themed canvas.
-   - Renders color-coded zones with visual markers for `start_hub` / `end_hub` (double ring), `restricted` (`R`), `priority` (`P`), and `blocked` (`X`), plus live occupancy (`used/cap`) and active connection usage (`used/cap`).
-   - Displays drone badges inside zones and at connection midpoints during 2-turn restricted transits.
-   - Includes interactive **Reset**, **Prev**, **Play/Pause**, **Next**, and **Delay (ms)** controls along with the turn's official move transcript.
+1. **Plain Specification Visualizer (default)**:
+   - Outputs the exact specification format (`D<ID>-<zone>` / `D<ID>-<connection>`, one line per turn), ideal for automated evaluation scripts and pipelines.
+2. **Rich Colored CLI Visualizer (`--color`)**:
+   - Framed overview banner showing fleet size, zone/link counts, total turns, and a color-coded legend (`[P]` Priority, `[R]` Restricted, `[S]/[E]` Start/End, `~~>` In Transit).
+   - Per-turn structured cards with a live Unicode delivery progress bar, color-coded origin-to-destination movement arrows, active link usage (`conn(used/cap)`), and per-zone occupancy with exact drone rosters (`[D1, D2]`).
+   - Final summary box reporting total turns, total movement actions, and restricted transits.
 
 ---
 
@@ -170,16 +160,31 @@ D1-goal
 ### Expected Colored Terminal Output (`python3 main.py maps/easy/01_linear_path.txt --color`)
 
 ```text
-=== Fly-in Simulation (2 drones | 4 zones | 3 connections | 4 turns) ===
-[Turn 01/04] D2-waypoint1
-  Zones: start(1/inf), waypoint1(1/1)  | Delivered: 0/2
-[Turn 02/04] D1-waypoint1 D2-waypoint2
-  Zones: waypoint1(1/1), waypoint2(1/1)  | Delivered: 0/2
-[Turn 03/04] D1-waypoint2 D2-goal
-  Zones: waypoint2(1/1), goal(1/inf)  | Delivered: 1/2
-[Turn 04/04] D1-goal
-  Zones: goal(2/inf)  | Delivered: 2/2
+================================================================
+Fly-in Simulation  (2 drones | 4 zones | 3 connections | 4 turns)
+================================================================
+
+Turn 01/04  [----------------] 0/2 delivered
+  D2   start -> waypoint1
+  Occupied: start(1/inf), waypoint1(1/1)
+
+Turn 02/04  [----------------] 0/2 delivered
+  D1   start -> waypoint1
+  D2   waypoint1 -> waypoint2
+  Occupied: waypoint1(1/1), waypoint2(1/1)
+
+Turn 03/04  [########--------] 1/2 delivered
+  D1   waypoint1 -> waypoint2
+  D2   waypoint2 -> goal [DELIVERED]
+  Occupied: waypoint2(1/1), goal(1/inf)
+
+Turn 04/04  [################] 2/2 delivered
+  D1   waypoint2 -> goal [DELIVERED]
+  Occupied: goal(2/inf)
+
+================================================================
 Simulation complete: all 2 drones delivered in 4 turns.
+================================================================
 ```
 
 ---
@@ -188,7 +193,7 @@ Simulation complete: all 2 drones delivered in 4 turns.
 
 ### Technical References
 
-- **Python 3.10+ Documentation** — `dataclasses`, `enum`, `collections.deque`, `heapq`, `argparse`, `tkinter`, and `typing`.
+- **Python 3.10+ Documentation** — `dataclasses`, `enum`, `collections.deque`, `heapq`, `argparse`, and `typing`.
 - **Code Quality Standards** — [PEP 8](https://peps.python.org/pep-0008/), [PEP 257](https://peps.python.org/pep-0257/), [flake8](https://flake8.pycqa.org/), and [mypy](https://mypy.readthedocs.io/).
 
 ### AI Usage Disclosure
