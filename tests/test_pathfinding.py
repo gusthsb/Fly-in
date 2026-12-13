@@ -1,22 +1,24 @@
-"""Integration and benchmark tests for TimeExpandedRouter (Stage 5)."""
+"""Integration and benchmark tests for TimeExpandedRouter and CLI."""
 
+import io
 from pathlib import Path
+import unittest
 
-import pytest
-
+from main import FlyInCLI
 from src.parser import MapParser
 from src.pathfinding import TimeExpandedRouter
 from src.simulation import SimulationValidator
+from src.visualization import PlainVisualizer, TerminalVisualizer
 
 MAPS_DIR = Path(__file__).resolve().parent.parent / "maps"
 
 
-class TestOfficialBenchmarks:
+class TestOfficialBenchmarks(unittest.TestCase):
     """Verify exact optimal turns and 100% rule compliance on official maps."""
 
-    @pytest.mark.parametrize(
-        "relative_path,expected_optimum",
-        [
+    def test_exact_optimum_on_all_official_maps(self) -> None:
+        """All 9 mandatory maps + Challenger bonus hit their exact optimum."""
+        benchmarks: list[tuple[str, int]] = [
             ("easy/01_linear_path.txt", 4),
             ("easy/02_simple_fork.txt", 4),
             ("easy/03_basic_capacity.txt", 4),
@@ -26,22 +28,24 @@ class TestOfficialBenchmarks:
             ("hard/01_maze_nightmare.txt", 13),
             ("hard/02_capacity_hell.txt", 16),
             ("hard/03_ultimate_challenge.txt", 26),
-        ],
-    )
-    def test_exact_optimum_on_mandatory_maps(
-        self, relative_path: str, expected_optimum: int
-    ) -> None:
-        """Each mandatory map hits its exact optimum and passes validator."""
-        network = MapParser().parse_file(MAPS_DIR / relative_path)
-        result = TimeExpandedRouter().route(network)
+            ("challenger/01_the_impossible_dream.txt", 43),
+        ]
+        parser = MapParser()
+        router = TimeExpandedRouter()
+        validator = SimulationValidator()
 
-        assert result.total_turns == expected_optimum
-        lines = result.format_output().splitlines()
-        validated = SimulationValidator().validate_output(network, lines)
-        assert validated.total_turns == expected_optimum
+        for relative_path, expected_optimum in benchmarks:
+            with self.subTest(map_path=relative_path):
+                network = parser.parse_file(MAPS_DIR / relative_path)
+                result = router.route(network)
+                self.assertEqual(result.total_turns, expected_optimum)
+
+                lines = result.format_output().splitlines()
+                validated = validator.validate_output(network, lines)
+                self.assertEqual(validated.total_turns, expected_optimum)
 
 
-class TestRouterEdgeCases:
+class TestRouterEdgeCases(unittest.TestCase):
     """Edge cases required by the evaluation scale."""
 
     def test_single_drone_linear_path(self) -> None:
@@ -57,8 +61,10 @@ class TestRouterEdgeCases:
             ]
         )
         result = TimeExpandedRouter().route(network)
-        assert result.total_turns == 2
-        assert result.format_output().splitlines() == ["D1-mid", "D1-e"]
+        self.assertEqual(result.total_turns, 2)
+        self.assertEqual(
+            result.format_output().splitlines(), ["D1-mid", "D1-e"]
+        )
 
     def test_huge_capacities_do_not_degrade_performance(self) -> None:
         """Very high max_drones and max_link_capacity work seamlessly."""
@@ -73,7 +79,7 @@ class TestRouterEdgeCases:
             ]
         )
         result = TimeExpandedRouter().route(network)
-        assert result.total_turns == 2
+        self.assertEqual(result.total_turns, 2)
         SimulationValidator().validate_output(
             network, result.format_output().splitlines()
         )
@@ -94,8 +100,10 @@ class TestRouterEdgeCases:
             ]
         )
         result = TimeExpandedRouter().route(network)
-        assert result.total_turns == 2
-        assert result.format_output().splitlines() == ["D1-prio_way", "D1-e"]
+        self.assertEqual(result.total_turns, 2)
+        self.assertEqual(
+            result.format_output().splitlines(), ["D1-prio_way", "D1-e"]
+        )
 
     def test_restricted_end_hub(self) -> None:
         """Routing into a restricted end_hub handles 2-turn final arrival."""
@@ -108,7 +116,25 @@ class TestRouterEdgeCases:
             ]
         )
         result = TimeExpandedRouter().route(network)
-        assert result.total_turns == 3
+        self.assertEqual(result.total_turns, 3)
         SimulationValidator().validate_output(
             network, result.format_output().splitlines()
         )
+
+    def test_visualizers_and_cli_exit_codes(self) -> None:
+        """PlainVisualizer, TerminalVisualizer, and CLI exit codes work."""
+        map_path = str(MAPS_DIR / "easy/01_linear_path.txt")
+        network = MapParser().parse_file(map_path)
+        result = TimeExpandedRouter().route(network)
+
+        plain_buf = io.StringIO()
+        PlainVisualizer(stream=plain_buf).render(network, result)
+        self.assertEqual(len(plain_buf.getvalue().splitlines()), 4)
+
+        color_buf = io.StringIO()
+        TerminalVisualizer(stream=color_buf).render(network, result)
+        self.assertIn("SIMULATION COMPLETE", color_buf.getvalue())
+
+        cli = FlyInCLI()
+        self.assertEqual(cli.run([map_path]), 0)
+        self.assertEqual(cli.run(["maps/nonexistent_file.txt"]), 1)

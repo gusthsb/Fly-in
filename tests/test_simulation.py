@@ -1,6 +1,6 @@
-"""Unit tests for SimulationEngine and SimulationValidator (Stage 4)."""
+"""Unit tests for SimulationEngine and SimulationValidator."""
 
-import pytest
+import unittest
 
 from src.parser import MapParser
 from src.simulation import (
@@ -10,7 +10,7 @@ from src.simulation import (
 )
 
 
-class TestSimulationEngine:
+class TestSimulationEngine(unittest.TestCase):
     """Tests for turn-by-turn rules, simultaneous vacating, and capacities."""
 
     def test_linear_convoy_vacating_same_turn(self) -> None:
@@ -37,18 +37,20 @@ class TestSimulationEngine:
             ]
         )
 
-        assert result.total_turns == 4
-        assert result.format_output().splitlines() == [
-            "D1-w1",
-            "D1-w2 D2-w1",
-            "D1-goal D2-w2",
-            "D2-goal",
-        ]
-        # Verify snapshots track zone occupancy and connection usage.
-        assert result.turns[1].zone_occupancy["w2"] == 1
-        assert result.turns[1].zone_occupancy["w1"] == 1
-        assert result.turns[1].connection_usage["w1-w2"] == 1
-        assert result.turns[3].delivered_count == 2
+        self.assertEqual(result.total_turns, 4)
+        self.assertEqual(
+            result.format_output().splitlines(),
+            [
+                "D1-w1",
+                "D1-w2 D2-w1",
+                "D1-goal D2-w2",
+                "D2-goal",
+            ],
+        )
+        self.assertEqual(result.turns[1].zone_occupancy["w2"], 1)
+        self.assertEqual(result.turns[1].zone_occupancy["w1"], 1)
+        self.assertEqual(result.turns[1].connection_usage["w1-w2"], 1)
+        self.assertEqual(result.turns[3].delivered_count, 2)
 
     def test_restricted_zone_queueing_spec_example(self) -> None:
         """Restricted connection is freed on arrival turn for next drone."""
@@ -78,11 +80,10 @@ class TestSimulationEngine:
             "D1-goal D2-rz",
             "D2-goal",
         ]
-        assert result.format_output().splitlines() == expected
+        self.assertEqual(result.format_output().splitlines(), expected)
 
-        # Independent validator must certify the exact same transcript.
         validated = SimulationValidator().validate_output(network, expected)
-        assert validated.total_turns == 4
+        self.assertEqual(validated.total_turns, 4)
 
     def test_restricted_arrival_blocked_by_occupant_fails(self) -> None:
         """If D1 stays in capacity-1 restricted zone, D2 arrival must fail."""
@@ -99,8 +100,7 @@ class TestSimulationEngine:
         engine = SimulationEngine(network)
         engine.step({1: "rz"})
         engine.step({2: "rz"})
-        # Turn 3: D1 stays in rz while D2 MUST arrive at rz -> overflow!
-        with pytest.raises(SimulationError, match="exceeded max_drones"):
+        with self.assertRaisesRegex(SimulationError, "exceeded max_drones"):
             engine.step({})
 
     def test_zone_capacity_and_link_capacity_enforced(self) -> None:
@@ -116,17 +116,14 @@ class TestSimulationEngine:
             ]
         )
         engine = SimulationEngine(network)
-        # 3 drones on capacity-2 link -> rejected atomically (state unchanged).
-        with pytest.raises(SimulationError, match="exceeded capacity"):
+        with self.assertRaisesRegex(SimulationError, "exceeded capacity"):
             engine.step({1: "mid", 2: "mid", 3: "mid"})
-        assert engine.turn_number == 0
+        self.assertEqual(engine.turn_number, 0)
 
-        # 2 drones succeed.
         engine.step({1: "mid", 2: "mid"})
-        assert engine.turn_number == 1
+        self.assertEqual(engine.turn_number, 1)
 
-        # Trying to put 3rd drone in mid while D1 and D2 stay -> rejected.
-        with pytest.raises(SimulationError, match="exceeded max_drones"):
+        with self.assertRaisesRegex(SimulationError, "exceeded max_drones"):
             engine.step({3: "mid"})
 
     def test_blocked_and_non_adjacent_moves_rejected(self) -> None:
@@ -144,9 +141,9 @@ class TestSimulationEngine:
             ]
         )
         engine = SimulationEngine(network)
-        with pytest.raises(SimulationError, match="blocked"):
+        with self.assertRaisesRegex(SimulationError, "blocked"):
             engine.step({1: "wall"})
-        with pytest.raises(SimulationError, match="no connection"):
+        with self.assertRaisesRegex(SimulationError, "no connection"):
             engine.step({1: "goal"})
 
     def test_validator_rejects_incomplete_or_bad_tokens(self) -> None:
@@ -163,7 +160,7 @@ class TestSimulationEngine:
         )
         validator = SimulationValidator()
 
-        with pytest.raises(SimulationError, match="before all drones"):
+        with self.assertRaisesRegex(SimulationError, "before all drones"):
             validator.validate_output(network, ["D1-w1"])
-        with pytest.raises(SimulationError, match="invalid movement token"):
+        with self.assertRaisesRegex(SimulationError, "invalid movement token"):
             validator.validate_output(network, ["BADTOKEN"])
