@@ -53,6 +53,8 @@ class FlyInCLI:
             return 0
         except SystemExit as exc:
             return int(exc.code) if isinstance(exc.code, int) else 1
+        except BrokenPipeError:
+            return 0
         except FlyInError as exc:
             print(f"Error: {exc}", file=sys.stderr)
             return 1

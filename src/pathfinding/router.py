@@ -212,8 +212,11 @@ class TimeExpandedRouter(BaseRouter):
         """Decompose integer flow into per-turn drone movement dictionaries."""
         turn_plans: list[dict[int, str]] = [{} for _ in range(horizon)]
 
+        drone_paths: list[list[tuple[int, str]]] = []
+
         for drone_id in range(1, nb_drones + 1):
             curr = source
+            path_moves: list[tuple[int, str]] = []
             while curr != sink:
                 chosen: FlowEdge | None = None
                 for edge in flow_net.get_edges(curr):
@@ -228,8 +231,15 @@ class TimeExpandedRouter(BaseRouter):
                 if chosen.tag is not None:
                     turn_idx, origin, dest, _ = chosen.tag
                     if origin != dest:
-                        turn_plans[turn_idx][drone_id] = dest
+                        path_moves.append((turn_idx, dest))
                 curr = chosen.to
+            drone_paths.append(path_moves)
+
+        # Assign lower drone IDs (D1, D2, ...) to earlier-departing routes.
+        drone_paths.sort(key=lambda moves: moves[0][0] if moves else horizon)
+        for drone_id, moves in enumerate(drone_paths, start=1):
+            for turn_idx, dest in moves:
+                turn_plans[turn_idx][drone_id] = dest
 
         return turn_plans
 

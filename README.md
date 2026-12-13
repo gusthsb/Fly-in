@@ -151,40 +151,30 @@ connection: waypoint2-goal
 ### Expected Standard Output (`python3 main.py maps/easy/01_linear_path.txt`)
 
 ```text
-D2-waypoint1
-D1-waypoint1 D2-waypoint2
-D1-waypoint2 D2-goal
-D1-goal
+D1-waypoint1
+D1-waypoint2 D2-waypoint1
+D1-goal D2-waypoint2
+D2-goal
 ```
 
 ### Expected Colored Terminal Output (`python3 main.py maps/easy/01_linear_path.txt --color`)
 
 ```text
-================================================================
-Fly-in Simulation  (2 drones | 4 zones | 3 connections | 4 turns)
-================================================================
+┌──────────────────────────────────────────────────────────────────────┐
+  FLY-IN DRONE SIMULATION  Route: start -> goal
+  Fleet: 2 drones   Zones: 4   Links: 3   Total Turns: 4
+├──────────────────────────────────────────────────────────────────────┤
+  Legend: [P] Priority   [R] Restricted (2 turns)   [S]/[E] Start/End   ~~> In Transit
+└──────────────────────────────────────────────────────────────────────┘
 
-Turn 01/04  [----------------] 0/2 delivered
-  D2   start -> waypoint1
-  Occupied: start(1/inf), waypoint1(1/1)
-
-Turn 02/04  [----------------] 0/2 delivered
-  D1   start -> waypoint1
-  D2   waypoint1 -> waypoint2
-  Occupied: waypoint1(1/1), waypoint2(1/1)
-
-Turn 03/04  [########--------] 1/2 delivered
-  D1   waypoint1 -> waypoint2
-  D2   waypoint2 -> goal [DELIVERED]
-  Occupied: waypoint2(1/1), goal(1/inf)
-
-Turn 04/04  [################] 2/2 delivered
-  D1   waypoint2 -> goal [DELIVERED]
-  Occupied: goal(2/inf)
-
-================================================================
-Simulation complete: all 2 drones delivered in 4 turns.
-================================================================
+────────────────────────────────────────────────────────────────────────
+TURN 01/04  [░░░░░░░░░░░░░░░░░░░░]   0% (0/2 delivered)
+  Movements:
+    D1   start ──> waypoint1
+  Active Links: start-waypoint1(1/1)
+  Zone States:
+    start [S] (1/inf)  [D2]
+    waypoint1 (1/1)  [D1]
 ```
 
 ---

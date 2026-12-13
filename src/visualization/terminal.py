@@ -38,6 +38,7 @@ class TerminalVisualizer(BaseVisualizer):
             result: Completed SimulationResult.
         """
         self._write_header(network, result)
+        self._write_graph_overview(network)
         for turn in result.turns:
             self._write_turn(network, turn, result.total_turns)
         self._write_footer(network, result)
@@ -77,12 +78,140 @@ class TerminalVisualizer(BaseVisualizer):
         self._stream.write(f"{self.ANSI_DIM}{mid}{self.ANSI_RESET}\n")
         self._stream.write(
             f"  {self.ANSI_DIM}Legend:{self.ANSI_RESET} "
-            f"{self.ANSI_CYAN}[P]{self.ANSI_RESET} Priority   "
-            f"{self.ANSI_YELLOW}[R]{self.ANSI_RESET} Restricted (2 turns)   "
             f"{self.ANSI_GREEN}[S]/[E]{self.ANSI_RESET} Start/End   "
-            f"{self.ANSI_YELLOW}~~>{self.ANSI_RESET} In Transit\n"
+            f"[•] Normal   "
+            f"{self.ANSI_CYAN}[P]{self.ANSI_RESET} Priority   "
+            f"{self.ANSI_YELLOW}[R]{self.ANSI_RESET} Restricted   "
+            f"{self.ANSI_RED}[X]{self.ANSI_RESET} Blocked\n"
         )
         self._stream.write(f"{self.ANSI_CYAN}{bot}{self.ANSI_RESET}\n")
+
+    def _write_graph_overview(self, network: DroneNetwork) -> None:
+        """Render a 2D Unicode map diagram and colored adjacency list."""
+        rule = f"{self.ANSI_DIM}{'─' * self._WIDTH}{self.ANSI_RESET}"
+        self._stream.write(
+            f"\n{rule}\n"
+            f"{self.ANSI_BOLD}{self.ANSI_CYAN}MAP GRAPH{self.ANSI_RESET}\n"
+        )
+
+        grid_lines = self._build_2d_grid(network)
+        if grid_lines:
+            for line in grid_lines:
+                self._stream.write(f"  {line}\n")
+            self._stream.write("\n")
+
+        self._stream.write(
+            f"  {self.ANSI_BOLD}Connections (Adjacency):{self.ANSI_RESET}\n"
+        )
+        for zone in network.zones:
+            tag = self._zone_type_tag(zone)
+            colored_zone = self.colorize(zone.name, zone.color)
+            cap = (
+                "inf" if zone.has_unlimited_capacity else str(zone.max_drones)
+            )
+            neighbors = network.get_neighbors(
+                zone.name, include_blocked=True
+            )
+            links: list[str] = []
+            for neighbor, conn in neighbors:
+                n_colored = self.colorize(neighbor.name, neighbor.color)
+                if conn.max_link_capacity > 1:
+                    links.append(
+                        f"{n_colored}"
+                        f"{self.ANSI_DIM}(cap={conn.max_link_capacity})"
+                        f"{self.ANSI_RESET}"
+                    )
+                else:
+                    links.append(n_colored)
+            joined = ", ".join(links) if links else "(none)"
+            self._stream.write(
+                f"    {colored_zone} {tag}"
+                f"{self.ANSI_DIM}({zone.x},{zone.y} cap={cap})"
+                f"{self.ANSI_RESET} ── {joined}\n"
+            )
+
+    def _build_2d_grid(self, network: DroneNetwork) -> list[str]:
+        """Build a colored 2D Unicode grid diagram if coordinates fit."""
+        xs = [zone.x for zone in network.zones]
+        ys = [zone.y for zone in network.zones]
+        min_x, max_x = min(xs), max(xs)
+        min_y, max_y = min(ys), max(ys)
+        span_x = max_x - min_x
+        span_y = max_y - min_y
+
+        if span_x > 14 or span_y > 8:
+            return []
+
+        pos_map: dict[tuple[int, int], Zone] = {}
+        for zone in network.zones:
+            gx = zone.x - min_x
+            gy = max_y - zone.y
+            if (gx, gy) in pos_map:
+                return []
+            pos_map[(gx, gy)] = zone
+
+        step_x = 5
+        step_y = 2
+        cols = span_x * step_x + 3
+        rows = span_y * step_y + 1
+        canvas: list[list[str]] = [
+            [" " for _ in range(cols)] for _ in range(rows)
+        ]
+
+        # Draw edges between adjacent grid cells.
+        for conn in network.connections:
+            za = network.get_zone(conn.zone_a)
+            zb = network.get_zone(conn.zone_b)
+            gxa, gya = za.x - min_x, max_y - za.y
+            gxb, gyb = zb.x - min_x, max_y - zb.y
+            dx, dy = gxb - gxa, gyb - gya
+
+            if dy == 0 and abs(dx) == 1:
+                left_x = min(gxa, gxb)
+                r = gya * step_y
+                c = left_x * step_x + 3
+                canvas[r][c] = f"{self.ANSI_DIM}─{self.ANSI_RESET}"
+                canvas[r][c + 1] = f"{self.ANSI_DIM}─{self.ANSI_RESET}"
+            elif dx == 0 and abs(dy) == 1:
+                top_y = min(gya, gyb)
+                r = top_y * step_y + 1
+                c = gxa * step_x + 1
+                canvas[r][c] = f"{self.ANSI_DIM}│{self.ANSI_RESET}"
+            elif abs(dx) == 1 and abs(dy) == 1:
+                top_y = min(gya, gyb)
+                r = top_y * step_y + 1
+                c1 = gxa * step_x + 1
+                c2 = gxb * step_x + 1
+                c = (c1 + c2) // 2
+                slash = "\\" if (dx * dy > 0) else "/"
+                canvas[r][c] = f"{self.ANSI_DIM}{slash}{self.ANSI_RESET}"
+
+        # Draw colored 3-character node glyphs.
+        for (gx, gy), zone in pos_map.items():
+            r = gy * step_y
+            c = gx * step_x
+            glyph = self._zone_grid_glyph(zone)
+            colored = self.colorize(glyph, zone.color)
+            canvas[r][c] = colored
+            canvas[r][c + 1] = ""
+            canvas[r][c + 2] = ""
+
+        return ["".join(row).rstrip() for row in canvas]
+
+    @staticmethod
+    def _zone_grid_glyph(zone: Zone) -> str:
+        """Return a 3-character symbol for the 2D terminal grid."""
+        if zone.is_start:
+            return "[S]"
+        if zone.is_end:
+            return "[E]"
+        if not zone.is_passable:
+            return "[X]"
+        if zone.is_restricted:
+            return "[R]"
+        if zone.is_priority:
+            return "[P]"
+        return "[•]"
 
     def _write_turn(
         self,
@@ -96,10 +225,10 @@ class TerminalVisualizer(BaseVisualizer):
         )
         rule = f"{self.ANSI_DIM}{'─' * self._WIDTH}{self.ANSI_RESET}"
         self._stream.write(
-            f"\n{self.ANSI_BOLD}{self.ANSI_CYAN}"
+            f"\n{rule}\n"
+            f"{self.ANSI_BOLD}{self.ANSI_CYAN}"
             f"TURN {turn.turn_number:02d}/{total_turns:02d}"
             f"{self.ANSI_RESET}  {progress}\n"
-            f"{rule}\n"
         )
 
         # 1. Drone movements
