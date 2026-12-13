@@ -101,7 +101,7 @@ Instead, `TimeExpandedRouter` models the problem as a **Time-Expanded Flow Netwo
 - **Time Complexity**: $O(\log T^*)$ Dinic feasibility checks plus $O(D \cdot E_T \log V_T)$ for Min-Cost Max-Flow.
 - **Trade-off**: Consumes $O((V + E) \cdot T^*)$ memory instead of $O(V + E)$ for greedy heuristics, in exchange for **mathematically guaranteed exact optimal turn counts** and zero deadlocks across all topologies.
 
-### Benchmark Results (All 9 Mandatory Maps)
+### Benchmark Results (All 9 Mandatory Maps + Challenger Bonus)
 
 | Map | Drones | Optimum | Result | Validated |
 | :--- | :---: | :---: | :---: | :---: |
@@ -114,6 +114,7 @@ Instead, `TimeExpandedRouter` models the problem as a **Time-Expanded Flow Netwo
 | `hard/01_maze_nightmare.txt` | 8 | 13 | **13** | Yes |
 | `hard/02_capacity_hell.txt` | 12 | 16 | **16** | Yes |
 | `hard/03_ultimate_challenge.txt` | 15 | 26 | **26** | Yes |
+| `challenger/01_the_impossible_dream.txt` *(Bonus)* | 25 | 43 | **43** | Yes |
 
 ---
 
