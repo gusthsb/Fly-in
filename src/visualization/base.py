@@ -79,6 +79,8 @@ class BaseVisualizer(ABC):
         if not color_name:
             return ""
         lowered = color_name.lower()
+        if lowered == "none":
+            return ""
         if lowered in cls._ANSI_COLORS:
             return cls._ANSI_COLORS[lowered]
         idx = sum(ord(ch) for ch in lowered) % len(cls._FALLBACK_ANSI_PALETTE)
