@@ -55,6 +55,9 @@ class FlyInCLI:
             return int(exc.code) if isinstance(exc.code, int) else 1
         except BrokenPipeError:
             return 0
+        except KeyboardInterrupt:
+            print("\nInterrupted.", file=sys.stderr)
+            return 130
         except FlyInError as exc:
             print(f"Error: {exc}", file=sys.stderr)
             return 1
