@@ -199,9 +199,9 @@ class MapParser:
                     line_number=line_number,
                 )
             key, value = token.split("=", 1)
-            if not key or not value:
+            if not key or not value or "=" in value or "," in value:
                 raise MapParseError(
-                    f"Invalid metadata token '{token}': empty key or value.",
+                    f"Invalid metadata token '{token}': expected 'key=value'.",
                     line_number=line_number,
                 )
             if key not in allowed_keys:
@@ -247,7 +247,17 @@ class MapParser:
                     str(exc), line_number=line_number
                 ) from exc
 
-        color = metadata.get("color")
+        raw_color = metadata.get("color")
+        color: str | None = None
+        if raw_color is not None:
+            if not all(ch.isalnum() or ch == "_" for ch in raw_color):
+                raise MapParseError(
+                    f"Invalid color '{raw_color}': expected a single-word "
+                    "color name.",
+                    line_number=line_number,
+                )
+            if raw_color.lower() != "none":
+                color = raw_color
 
         is_start = prefix == "start_hub"
         is_end = prefix == "end_hub"
@@ -317,6 +327,11 @@ class MapParser:
         self, raw: str, field_name: str, line_number: int
     ) -> int:
         """Parse a strict base-10 integer (no whitespace or decimals)."""
+        if "_" in raw:
+            raise MapParseError(
+                f"Invalid {field_name} '{raw}': expected an integer.",
+                line_number=line_number,
+            )
         try:
             return int(raw)
         except ValueError as exc:
