@@ -31,7 +31,7 @@ The project is built strictly from scratch following object-oriented design prin
 make install
 ```
 
-This runs `uv sync` to set up the virtual environment and install development tools (`flake8`, `mypy`, `pytest`).
+This sets up the virtual environment (`.venv`) using `uv sync` (or `python3 -m venv` + `pip` when `uv` is not installed) and installs the development tools (`flake8`, `mypy`, `pytest`).
 
 ### Execution
 
@@ -125,7 +125,8 @@ Both visualizers inherit from `BaseVisualizer` (`src/visualization/base.py`), wh
 1. **Plain Specification Visualizer (default)**:
    - Outputs the exact specification format (`D<ID>-<zone>` / `D<ID>-<connection>`, one line per turn), ideal for automated evaluation scripts and pipelines.
 2. **Rich Colored CLI Visualizer (`--color`)**:
-   - Framed overview banner showing fleet size, zone/link counts, total turns, and a color-coded legend (`[P]` Priority, `[R]` Restricted, `[S]/[E]` Start/End, `~~>` In Transit).
+   - Framed overview banner showing fleet size, zone/link counts, total turns, and a color-coded legend (`[S]/[E]` Start/End, `[•]` Normal, `[P]` Priority, `[R]` Restricted, `[X]` Blocked).
+   - 2D Unicode map graph and colorized adjacency overview displaying zone coordinates and capacities.
    - Per-turn structured cards with a live Unicode delivery progress bar, color-coded origin-to-destination movement arrows, active link usage (`conn(used/cap)`), and per-zone occupancy with exact drone rosters (`[D1, D2]`).
    - Final summary box reporting total turns, total movement actions, and restricted transits.
 
@@ -165,8 +166,18 @@ D2-goal
   FLY-IN DRONE SIMULATION  Route: start -> goal
   Fleet: 2 drones   Zones: 4   Links: 3   Total Turns: 4
 ├──────────────────────────────────────────────────────────────────────┤
-  Legend: [P] Priority   [R] Restricted (2 turns)   [S]/[E] Start/End   ~~> In Transit
+  Legend: [S]/[E] Start/End   [•] Normal   [P] Priority   [R] Restricted   [X] Blocked
 └──────────────────────────────────────────────────────────────────────┘
+
+────────────────────────────────────────────────────────────────────────
+MAP GRAPH
+  [S]──[•]──[•]──[E]
+
+  Connections (Adjacency):
+    start [S] (0,0 cap=inf) ── waypoint1
+    waypoint1 (1,0 cap=1) ── start, waypoint2
+    waypoint2 (2,0 cap=1) ── waypoint1, goal
+    goal [E] (3,0 cap=inf) ── waypoint2
 
 ────────────────────────────────────────────────────────────────────────
 TURN 01/04  [░░░░░░░░░░░░░░░░░░░░]   0% (0/2 delivered)
@@ -186,6 +197,7 @@ TURN 01/04  [░░░░░░░░░░░░░░░░░░░░]   0% 
 
 - **Python 3.10+ Documentation** — `dataclasses`, `enum`, `collections.deque`, `heapq`, `argparse`, and `typing`.
 - **Code Quality Standards** — [PEP 8](https://peps.python.org/pep-0008/), [PEP 257](https://peps.python.org/pep-0257/), [flake8](https://flake8.pycqa.org/), and [mypy](https://mypy.readthedocs.io/).
+- **ASNI Guide https://jakob-bagterp.github.io/colorist-for-python/ansi-escape-codes/introduction/#color-and-effects-options
 
 ### AI Usage Disclosure
 
