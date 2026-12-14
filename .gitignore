@@ -6,4 +6,3 @@ __pycache__/
 .vscode/
 uv.lock
 tests/
-STUDY_GUIDE.md
