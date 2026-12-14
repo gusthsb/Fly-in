@@ -367,7 +367,7 @@ class TerminalVisualizer(BaseVisualizer):
                 else self.ANSI_CYAN
             )
             items.append(
-                f"{color}{conn.name}({used}/{conn.max_link_capacity})"
+                f"{color}{conn.name}({turn.format_link_capacity(conn)})"
                 f"{self.ANSI_RESET}"
             )
         return ", ".join(items)
@@ -392,15 +392,13 @@ class TerminalVisualizer(BaseVisualizer):
             count = turn.zone_occupancy.get(zone.name, 0)
             if count == 0:
                 continue
-            cap_str = (
-                "inf" if zone.has_unlimited_capacity else str(zone.max_drones)
-            )
             tag = self._zone_type_tag(zone)
             colored_name = self.colorize(zone.name, zone.color)
             roster = ", ".join(drones_in_zone.get(zone.name, []))
             lines.append(
                 f"{colored_name} {tag}"
-                f"{self.ANSI_DIM}({count}/{cap_str}){self.ANSI_RESET}  "
+                f"{self.ANSI_DIM}({turn.format_zone_capacity(zone)})"
+                f"{self.ANSI_RESET}  "
                 f"[{roster}]"
             )
 

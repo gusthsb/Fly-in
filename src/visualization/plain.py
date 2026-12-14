@@ -29,6 +29,5 @@ class PlainVisualizer(BaseVisualizer):
             result: Completed SimulationResult.
         """
         _ = network
-        output = result.format_output()
-        if output:
-            self._stream.write(f"{output}\n")
+        for turn in result.turns:
+            self._stream.write(f"{turn.format_line()}\n")

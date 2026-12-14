@@ -169,24 +169,26 @@ Transformamos o problema de tempo + espaço + capacidades em um **grafo de fluxo
 > Na régua de avaliação, o avaliador pode pedir em até 10 minutos para você:
 > *"display, for each turn, the capacity usage of one zone and one connection (e.g. `Zone X: Y/Z drones, Connection A-B: Y/Z capacity used`)"*
 
-**Você já está 95% pronto para isso!** Porque cada `TurnRecord` em [state.py](file:///home/gustavo/Fly-in/src/simulation/state.py) **já calcula e armazena**:
-* `turn.zone_occupancy[zone_name]` (quantos drones estão na zona no fim do turno)
-* `turn.connection_usage[conn_name]` (quantos drones usaram a conexão naquele turno)
+**Você já está 99% pronto para isso!** Cada `TurnRecord` em [state.py](file:///home/gustavo/Fly-in/src/simulation/state.py) já tem os métodos prontos (reutilizados pelo próprio `TerminalVisualizer`):
+* `turn.format_zone_capacity(zone)` → retorna `"1/2"` (ou `"3/inf"`)
+* `turn.format_link_capacity(conn)` → retorna `"1/2"`
 
-Se o avaliador pedir isso ao vivo, você só precisa:
-1. Em [main.py](file:///home/gustavo/Fly-in/main.py), adicionar duas flags opcionais no `argparse` (ex.: `--watch-zone` e `--watch-conn`), OU imprimir direto no loop de turnos do visualizador.
-2. Para cada `turn` em `result.turns`, imprimir:
-   ```python
-   z = network.get_zone(zone_name)
-   z_cap = "inf" if z.has_unlimited_capacity else str(z.max_drones)
-   c = network.get_connection(zone_a, zone_b)
-   print(
-       f"Turn {turn.turn_number}: "
-       f"Zone {z.name}: {turn.zone_occupancy[z.name]}/{z_cap} drones, "
-       f"Connection {c.name}: {turn.connection_usage[c.name]}/{c.max_link_capacity} capacity used"
-   )
-   ```
-Você faz isso em menos de 3 minutos sem tocar em nenhuma linha do parser, do simulador ou do roteador!
+Se o avaliador pedir isso ao vivo, basta substituir o corpo de `render()` em [plain.py](file:///home/gustavo/Fly-in/src/visualization/plain.py) por esta versão **100% dinâmica (sem hardcode — funciona em qualquer mapa!)** e já dentro das 79 colunas do `flake8`:
+
+```python
+        conn = network.connections[0]
+        zone = network.get_zone(conn.zone_b)
+        for turn in result.turns:
+            z_cap = turn.format_zone_capacity(zone)
+            c_cap = turn.format_link_capacity(conn)
+            self._stream.write(
+                f"{turn.format_line()} | "
+                f"Zone {zone.name}: {z_cap} drones, "
+                f"Connection {conn.name}: {c_cap} capacity used\n"
+            )
+```
+*(Se o avaliador pedir uma zona e conexão específicas pelo nome, é só trocar as 2 primeiras linhas por `zone = network.get_zone("nome")` e `conn = network.get_connection("a", "b")`!)*
+Você faz isso em menos de 1 minuto sem mexer no parser, no simulador nem no roteador!
 
 ---
 

@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from src.models import Connection, Zone
 from src.parser.exceptions import FlyInError
 
 
@@ -59,6 +60,31 @@ class TurnRecord:
             Formatted turn line (empty string if no drone moved).
         """
         return " ".join(move.format_token() for move in self.moves)
+
+    def format_zone_capacity(self, zone: Zone) -> str:
+        """Return '<used>/<cap>' occupancy ratio for a zone on this turn.
+
+        Args:
+            zone: Target Zone instance.
+
+        Returns:
+            Formatted ratio such as '1/2' or '3/inf'.
+        """
+        used = self.zone_occupancy.get(zone.name, 0)
+        cap = "inf" if zone.has_unlimited_capacity else str(zone.max_drones)
+        return f"{used}/{cap}"
+
+    def format_link_capacity(self, connection: Connection) -> str:
+        """Return '<used>/<cap>' usage ratio for a connection on this turn.
+
+        Args:
+            connection: Target Connection instance.
+
+        Returns:
+            Formatted ratio such as '1/2'.
+        """
+        used = self.connection_usage.get(connection.name, 0)
+        return f"{used}/{connection.max_link_capacity}"
 
 
 @dataclass(frozen=True)
