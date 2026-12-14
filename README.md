@@ -23,7 +23,7 @@ The project is built strictly from scratch following object-oriented design prin
 ### Requirements
 
 - Python `3.10` or later
-- `uv`
+- `pip` / `venv` (or `uv`, if available)
 
 ### Installation
 
@@ -31,7 +31,7 @@ The project is built strictly from scratch following object-oriented design prin
 make install
 ```
 
-This runs `uv sync` to set up the virtual environment (`.venv`) and install the development tools (`flake8`, `mypy`, `pytest`).
+This sets up the virtual environment (`.venv`) and installs the development tools (`flake8`, `mypy`) using `uv` when available or `python3 -m venv` + `pip` as a fallback.
 
 ### Execution
 
@@ -197,7 +197,7 @@ TURN 01/04  [░░░░░░░░░░░░░░░░░░░░]   0% 
 
 - **Python 3.10+ Documentation** — `dataclasses`, `enum`, `collections.deque`, `heapq`, `argparse`, and `typing`.
 - **Code Quality Standards** — [PEP 8](https://peps.python.org/pep-0008/), [PEP 257](https://peps.python.org/pep-0257/), [flake8](https://flake8.pycqa.org/), and [mypy](https://mypy.readthedocs.io/).
-- **ASNI Guide https://jakob-bagterp.github.io/colorist-for-python/ansi-escape-codes/introduction/#color-and-effects-options
+- **ANSI Escape Codes Guide** — [Colorist ANSI Introduction](https://jakob-bagterp.github.io/colorist-for-python/ansi-escape-codes/introduction/#color-and-effects-options).
 
 ### AI Usage Disclosure
 

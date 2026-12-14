@@ -158,7 +158,6 @@ class TerminalVisualizer(BaseVisualizer):
             [" " for _ in range(cols)] for _ in range(rows)
         ]
 
-        # Draw edges between adjacent grid cells.
         for conn in network.connections:
             za = network.get_zone(conn.zone_a)
             zb = network.get_zone(conn.zone_b)
@@ -186,7 +185,6 @@ class TerminalVisualizer(BaseVisualizer):
                 slash = "\\" if (dx * dy > 0) else "/"
                 canvas[r][c] = f"{self.ANSI_DIM}{slash}{self.ANSI_RESET}"
 
-        # Draw colored 3-character node glyphs.
         for (gx, gy), zone in pos_map.items():
             r = gy * step_y
             c = gx * step_x
@@ -244,7 +242,6 @@ class TerminalVisualizer(BaseVisualizer):
                     f"    {self._format_move_line(network, move)}\n"
                 )
 
-        # 2. Active connections (only links used this turn)
         active_links = self._format_active_links(network, turn)
         if active_links:
             self._stream.write(
@@ -252,7 +249,6 @@ class TerminalVisualizer(BaseVisualizer):
                 f"{active_links}\n"
             )
 
-        # 3. Occupied zones with drone rosters
         self._stream.write(
             f"  {self.ANSI_BOLD}Zone States:{self.ANSI_RESET}\n"
         )
